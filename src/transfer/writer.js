@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { copySourceTree } = require('./source-copy');
 
 function ensureDir(dirPath) {
   if (!fs.existsSync(dirPath)) {
@@ -8,7 +9,7 @@ function ensureDir(dirPath) {
   }
 }
 
-function buildFileName(analysis) {
+function buildBundleName(analysis) {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const slug = (analysis.projectName || 'unknown')
     .toLowerCase()
@@ -16,24 +17,44 @@ function buildFileName(analysis) {
     .replace(/^-|-$/g, '');
   const hash = crypto.createHash('md5').update(analysis.repoRoot).digest('hex').slice(0, 6);
 
-  return `${timestamp}_${slug}_${hash}.json`;
+  return `${timestamp}_${slug}_${hash}`;
 }
 
 function transferToFolder(analysis, outputDir) {
   ensureDir(outputDir);
 
-  const fileName = buildFileName(analysis);
-  const filePath = path.join(outputDir, fileName);
+  const bundleName = buildBundleName(analysis);
+  const bundleDir = path.join(outputDir, bundleName);
+  const sourceDir = path.join(bundleDir, 'source');
+  const manifestPath = path.join(bundleDir, 'manifest.json');
 
-  const payload = {
+  ensureDir(bundleDir);
+
+  const copyStats = copySourceTree(analysis.repoRoot, sourceDir);
+
+  const manifest = {
     ...analysis,
     transferredAt: new Date().toISOString(),
-    transferMethod: 'local-folder',
+    transferMethod: 'local-folder-full-source',
+    sourceCopy: {
+      destination: sourceDir,
+      filesCopied: copyStats.filesCopied,
+      dirsCreated: copyStats.dirsCreated,
+      skippedDirs: copyStats.skippedDirs,
+      skippedLargeFiles: copyStats.skippedLargeFiles,
+      skippedBinaryFiles: copyStats.skippedBinaryFiles,
+    },
   };
 
-  fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf8');
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
 
-  return { filePath, fileName };
+  return {
+    bundleDir,
+    manifestPath,
+    sourceDir,
+    bundleName,
+    copyStats,
+  };
 }
 
 module.exports = { transferToFolder, ensureDir };

@@ -1,8 +1,7 @@
-const path = require('path');
 const { analyzeRepository } = require('../analyzers/repository');
 const { transferToFolder } = require('../transfer/writer');
 const { resolveOutputDir } = require('../utils/output-dir');
-const { log, logStep, logSuccess, logError } = require('../utils/logger');
+const { log, logStep, logSuccess } = require('../utils/logger');
 
 async function runScan() {
   const cwd = process.cwd();
@@ -16,13 +15,21 @@ async function runScan() {
 
   const outputDir = resolveOutputDir();
   logStep(`Transfer target: ${outputDir}`);
+  logStep('Copying full source code...');
 
   const result = transferToFolder(analysis, outputDir);
 
-  logSuccess(`Scan complete`);
-  log(`  Project:     ${analysis.projectName || '(none)'}`);
-  log(`  Repo root:   ${analysis.repoRoot}`);
-  log(`  Transferred: ${result.filePath}`);
+  logSuccess('Scan complete');
+  log(`  Project:      ${analysis.projectName || '(none)'}`);
+  log(`  Repo root:    ${analysis.repoRoot}`);
+  log(`  Files copied: ${result.copyStats.filesCopied}`);
+  log(`  Bundle:       ${result.bundleDir}`);
+  log(`  Source:       ${result.sourceDir}`);
+  log(`  Manifest:     ${result.manifestPath}`);
+
+  if (result.copyStats.skippedDirs.length > 0) {
+    log(`  Skipped dirs: ${result.copyStats.skippedDirs.join(', ')}`);
+  }
 
   return result;
 }
